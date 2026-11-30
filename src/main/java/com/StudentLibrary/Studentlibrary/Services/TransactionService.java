@@ -30,18 +30,18 @@ public class TransactionService {
 
 
     public String issueBooks(int cardId,int bookId) throws Exception {
-        Book book=bookRepository.findById(bookId).get();
+        Book book=bookRepository.findById(bookId).orElse(null);
         System.out.println(book);
 
         if (book==null||book.isAvailable()!=true){
             throw new Exception("Book is either unavailable or not present!!");
         }
-        Card card=cardRepository.findById(cardId).get();
+        Card card=cardRepository.findById(cardId).orElse(null);
         System.out.println(card);
         if (card==null||card.getCardStatus()== CardStatus.DEACTIVATED){
             throw new Exception("Card is invalid!!");
         }
-        if (card.getBooks().size()>max_allowed_books){
+        if (card.getBooks().size()>=max_allowed_books){
             throw new Exception("Book limit reached for this card!!");
         }
         book.setAvailable(false);
@@ -61,6 +61,9 @@ public class TransactionService {
 
     public String returnBooks(int cardId,int bookId)throws Exception{
         List<Transaction> transactions=transactionRepository.findByCard_Book(cardId,bookId,TransactionStatus.SUCCESSFUL,true);
+        if (transactions==null||transactions.isEmpty()){
+            throw new Exception("No active issue transaction found for this card and book!!");
+        }
         Transaction last_issue_transaction=transactions.get(transactions.size()-1);
         //Last transaction that has been done ^^^^
         Date issueDate=last_issue_transaction.getTransactionDate();
@@ -94,7 +97,6 @@ public class TransactionService {
 
 
     }
-
 
 
 
