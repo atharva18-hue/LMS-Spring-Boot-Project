@@ -4,16 +4,21 @@ import com.StudentLibrary.Studentlibrary.Model.*;
 import com.StudentLibrary.Studentlibrary.Repositories.BookRepository;
 import com.StudentLibrary.Studentlibrary.Repositories.CardRepository;
 import com.StudentLibrary.Studentlibrary.Repositories.TransactionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Service
 public class TransactionService {
+
+    private static final Logger logger = LoggerFactory.getLogger(TransactionService.class);
 
     @Autowired
     TransactionRepository transactionRepository;
@@ -31,13 +36,13 @@ public class TransactionService {
 
     public String issueBooks(int cardId,int bookId) throws Exception {
         Book book=bookRepository.findById(bookId).orElse(null);
-        System.out.println(book);
+        logger.debug("Issuing book: {}", book);
 
         if (book==null||book.isAvailable()!=true){
             throw new Exception("Book is either unavailable or not present!!");
         }
         Card card=cardRepository.findById(cardId).orElse(null);
-        System.out.println(card);
+        logger.debug("Issuing to card: {}", card);
         if (card==null||card.getCardStatus()== CardStatus.DEACTIVATED){
             throw new Exception("Card is invalid!!");
         }
@@ -64,11 +69,19 @@ public class TransactionService {
         if (transactions==null||transactions.isEmpty()){
             throw new Exception("No active issue transaction found for this card and book!!");
         }
+        // The repository does not guarantee order - sort by issue date so
+        // the "last" transaction is genuinely the most recent issue.
+        transactions.sort(Comparator.comparing(Transaction::getTransactionDate,
+                Comparator.nullsLast(Comparator.naturalOrder())));
         Transaction last_issue_transaction=transactions.get(transactions.size()-1);
         //Last transaction that has been done ^^^^
         Date issueDate=last_issue_transaction.getTransactionDate();
-        Long issueTime=Math.abs(issueDate.getTime()-System.currentTimeMillis());
-        long number_of_days_passed= TimeUnit.DAYS.convert(issueTime,TimeUnit.MILLISECONDS);
+        // A missing issue date cannot produce a fine - treat it as 0 days.
+        long number_of_days_passed = 0;
+        if (issueDate != null) {
+            Long issueTime=Math.abs(issueDate.getTime()-System.currentTimeMillis());
+            number_of_days_passed= TimeUnit.DAYS.convert(issueTime,TimeUnit.MILLISECONDS);
+        }
         int fine=0;
         if (number_of_days_passed>max_days_allowed){
             fine=(int)Math.abs(number_of_days_passed-max_days_allowed)*fine_per_day;
@@ -97,7 +110,6 @@ public class TransactionService {
 
 
     }
-
 
 
 
